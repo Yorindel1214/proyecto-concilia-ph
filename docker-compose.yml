@@ -1,0 +1,40 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-concilia}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-concilia}
+      POSTGRES_DB: ${POSTGRES_DB:-concilia_ph}
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-concilia} -d ${POSTGRES_DB:-concilia_ph}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build: ./backend
+    environment:
+      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-concilia}:${POSTGRES_PASSWORD:-concilia}@db:5432/${POSTGRES_DB:-concilia_ph}
+      SECRET_KEY: ${SECRET_KEY:-cambie-esta-clave-en-produccion-concilia-ph}
+      FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-http://localhost:5173}
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+
+  frontend:
+    build: ./frontend
+    environment:
+      VITE_API_PROXY: http://backend:8000
+    depends_on:
+      - backend
+    ports:
+      - "5173:5173"
+
+volumes:
+  db_data:
